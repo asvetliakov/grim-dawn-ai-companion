@@ -719,6 +719,42 @@ function ironRule(out: Writer, ctx: RenderContext): void {
 // 3 — attributes, defenses, resistance matrix
 // ---------------------------------------------------------------------------
 
+/**
+ * Health and energy as the character sheet shows them. The save stores only the
+ * base (the player record's starting value plus what assigned attribute points
+ * added); everything else is computed here from the game's own rates:
+ * flat health/energy from gear and skills (mastery bars included), plus the
+ * per-attribute rate of `playerlevels.dbr` applied to the attribute that gear
+ * and skills add on top of the saved base. Verified against an in-game sheet
+ * (energy exact; health within a few points of a slightly newer save).
+ * The `+%` modifier is assumed to apply to the whole sum.
+ */
+function vitalsLine(ctx: RenderContext): string {
+  const { aggregate, save, db } = ctx;
+  const a = aggregate.attributes;
+  const d = aggregate.defense;
+  const lp = db.levelProgression();
+  const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');
+  const savedOnly = `health ${fmt(save.attributes.health)}, energy ${fmt(save.attributes.energy)} (base stored in the save; gear, skills and attributes not added)`;
+  if (!lp.vitalsPerPoint) return savedOnly;
+  const per = lp.vitalsPerPoint;
+  const bonus = (key: 'physique' | 'cunning' | 'spirit'): number => a[key].total - a[key].base;
+  const fromAttributes = (rates: { physique: number; cunning: number; spirit: number }): number =>
+    (['physique', 'cunning', 'spirit'] as const).reduce(
+      (sum, key) => sum + (bonus(key) * rates[key]) / lp.attributePerPoint[key],
+      0,
+    );
+  const health = (save.attributes.health + d.health + fromAttributes(per.health)) * (1 + d.healthPercent / 100);
+  const energy = (save.attributes.energy + d.energy + fromAttributes(per.energy)) * (1 + d.energyPercent / 100);
+  return (
+    `**health ${fmt(health)}**, **energy ${fmt(energy)}** — as on the character sheet: ` +
+    `saved base ${fmt(save.attributes.health)} / ${fmt(save.attributes.energy)}, ` +
+    `gear and skills ${signed(Math.round(d.health))} / ${signed(Math.round(d.energy))}, ` +
+    `attributes from gear and skills ${signed(Math.round(fromAttributes(per.health)))} / ${signed(Math.round(fromAttributes(per.energy)))}` +
+    (d.healthPercent || d.energyPercent ? `, then ${signed(d.healthPercent)}% / ${signed(d.energyPercent)}%` : '')
+  );
+}
+
 function attributesAndDefenses(out: Writer, ctx: RenderContext): void {
   const { aggregate, save } = ctx;
   const a = aggregate.attributes;
@@ -738,7 +774,7 @@ function attributesAndDefenses(out: Writer, ctx: RenderContext): void {
   out.table(['attribute', 'base (save)', 'gear/skills', '%', 'total'], attrRows);
   out.line();
   out.bullets([
-    `health ${save.attributes.health.toLocaleString('en-US')}, energy ${save.attributes.energy.toLocaleString('en-US')}`,
+    vitalsLine(ctx),
     `unspent: ${a.unspentPoints} attribute point(s) (see §2 for what one buys), ${save.attributes.skillPoints} skill point(s), ${save.attributes.devotionPoints} devotion point(s)`,
     `Offensive Ability contributions ${signed(a.offensiveAbility.flat)}${a.offensiveAbility.percent ? `, ${signed(a.offensiveAbility.percent)}%` : ''} — gear and skills only; the engine's level- and attribute-derived base is not modelled here`,
     `Defensive Ability contributions ${signed(a.defensiveAbility.flat)}${a.defensiveAbility.percent ? `, ${signed(a.defensiveAbility.percent)}%` : ''} — same caveat`,
