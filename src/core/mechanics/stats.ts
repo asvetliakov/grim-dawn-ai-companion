@@ -221,6 +221,8 @@ export interface DefenseFields {
   lifeLeechPercent: number;
   health: number;
   healthPercent: number;
+  energy: number;
+  energyPercent: number;
 }
 
 const DEFENSE_FIELDS: Readonly<Record<string, keyof DefenseFields>> = {
@@ -234,6 +236,8 @@ const DEFENSE_FIELDS: Readonly<Record<string, keyof DefenseFields>> = {
   offensiveLifeLeechMin: 'lifeLeechPercent',
   characterLife: 'health',
   characterLifeModifier: 'healthPercent',
+  characterMana: 'energy',
+  characterManaModifier: 'energyPercent',
 };
 
 export function emptyDefense(): DefenseFields {
@@ -247,6 +251,8 @@ export function emptyDefense(): DefenseFields {
     lifeLeechPercent: 0,
     health: 0,
     healthPercent: 0,
+    energy: 0,
+    energyPercent: 0,
   };
 }
 
